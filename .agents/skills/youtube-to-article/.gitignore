@@ -1,0 +1,44 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+dist/
+build/
+
+# Virtual Environment
+venv/
+env/
+.venv
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Temporary files
+*.tmp
+*.log
+*.vtt
+*.m4a
+*.mp3
+*.mp4
+
+# Articles (generated content)
+articles/
+*.md
+!README.md
+!SKILL.md
+!CHANGELOG.md
+!templates/*.md
+
+# Markers
+.rewrite_pending

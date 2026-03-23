@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "skills": {
+    "youtube-to-article": {
+      "source": "local",
+      "sourceType": "local",
+      "computedHash": "local-project-skill",
+      "installedAt": "2026-03-23"
+    }
+  }
+}
