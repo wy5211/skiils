@@ -38,7 +38,3 @@ articles/
 !README.md
 !SKILL.md
 !CHANGELOG.md
-!templates/*.md
-
-# Markers
-.rewrite_pending

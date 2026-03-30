@@ -294,9 +294,9 @@ def transcribe_with_whisper(audio_file, model_size="base"):
         return None, None
 
 
-def polish_transcript_auto(transcript, video_title, video_channel):
+def organize_transcript(transcript, video_title, video_channel):
     """
-    自动润色转录文本，生成结构化的易读文章
+    自动排版转录文本，提取结构和关键信息
 
     Args:
         transcript: 原始转录文本
@@ -304,9 +304,9 @@ def polish_transcript_auto(transcript, video_title, video_channel):
         video_channel: 频道名称
 
     Returns:
-        dict: 包含润色后的各部分内容
+        dict: 包含排版后的各部分内容
     """
-    print("🤖 正在进行AI内容重组...")
+    print("🔄 正在自动排版...")
 
     # 分段处理转录文本
     paragraphs = format_transcript_paragraphs(transcript, sentences_per_paragraph=5)
@@ -459,26 +459,26 @@ def generate_article(
     display=True,
     whisper_model="base",
     force_whisper=False,
-    polish=True,
+    auto_format=True,
     ai_rewrite=False
 ):
     """
-    将YouTube视频转换为结构化文章（智能选择方案）
+    将视频转换为结构化文章（智能选择方案）
 
     Args:
-        video_url: YouTube视频URL
+        video_url: 视频URL（支持 YouTube、Bilibili、抖音等）
         output_dir: 输出目录
         display: 是否在终端显示文章内容
         whisper_model: Whisper 模型大小
         force_whisper: 强制使用 Whisper（即使有字幕）
-        polish: 是否自动使用AI润色转录内容（默认：True）
+        auto_format: 是否自动排版转录内容（默认：True）
         ai_rewrite: 是否提示使用AI重写为易读版本（默认：False）
 
     Returns:
         str: 生成的文章文件路径，失败返回None
     """
     print("\n" + "="*60)
-    print("🎬 YouTube视频转文章")
+    print("🎬 视频转文章")
     print("="*60 + "\n")
 
     # 步骤1: 获取视频信息
@@ -566,16 +566,16 @@ def generate_article(
     category = categorize_video(video_info)
     print(f"✅ 分类: {category}\n")
 
-    # 步骤4: AI润色（如果启用）
-    polished_content = None
-    if polish:
-        print("[████████████████░░░] 90% - AI内容重组...")
-        polished_content = polish_transcript_auto(
+    # 步骤4: 自动排版（如果启用）
+    organized_content = None
+    if auto_format:
+        print("[████████████████░░░] 90% - 自动排版...")
+        organized_content = organize_transcript(
             transcript,
             video_info['title'],
             video_info['channel']
         )
-        transcript_method += " + AI润色"
+        transcript_method += " + 自动排版"
 
     # 步骤5: 生成文章
     print("[████████████████████] 100% - 生成文章...")
@@ -597,20 +597,21 @@ def generate_article(
 
     safe_title = sanitize_filename(video_info['title'], max_length=80)
 
-    # 默认不添加 polished 后缀，只生成一个文件
-    # 如果用户需要AI重写，会直接在原文件基础上重写
+    # 默认不添加额外后缀，只生成一个文件
+    # 如果转录文本缺少标点，脚本会输出 NEEDS_AI_POLISH 标记
+    # Claude Code 检测到后会直接执行 AI 润色
     filename = f"{date_str}-{safe_title}.md"
 
     file_path = category_dir / filename
 
     # 生成文章内容
-    if polish and polished_content:
-        # 使用润色后的内容
-        summary = polished_content['summary']
-        key_points = polished_content['key_points']
-        formatted_transcript = polished_content['formatted_content']
-        key_quotes = polished_content['key_quotes']
-        concepts = polished_content['concepts']
+    if auto_format and organized_content:
+        # 使用自动排版后的内容
+        summary = organized_content['summary']
+        key_points = organized_content['key_points']
+        formatted_transcript = organized_content['formatted_content']
+        key_quotes = organized_content['key_quotes']
+        concepts = organized_content['concepts']
 
         # 格式化核心观点
         points_text = "\n".join([f"{i+1}. **{p}**" for i, p in enumerate(key_points)])
@@ -621,7 +622,7 @@ def generate_article(
         # 格式化概念
         concepts_text = "\n".join([f"- **{c['name']}**: {c['explanation'][:100]}..." for c in concepts])
 
-        polish_note = "\n\n*✨ 本文由AI自动润色生成，将生硬的转录文本转换为易读的结构化文章*"
+        format_note = "\n\n*本文已自动排版，转录内容经过初步结构化处理。如需进一步润色为易读文章，Claude Code 将自动执行 AI 润色。*"
     else:
         # 使用原始转录
         formatted_transcript = format_transcript_paragraphs(transcript, sentences_per_paragraph=5)
@@ -629,7 +630,7 @@ def generate_article(
         points_text = "- （核心观点1）\n- （核心观点2）\n- （核心观点3）"
         quotes_text = '> （从转录内容中提取的关键金句）'
         concepts_text = "- **概念**: 解释"
-        polish_note = "\n\n*💡 提示：运行时添加 --polish 参数可自动进行AI润色，生成易读的结构化文章\n"
+        format_note = "\n\n*提示：运行时添加 --no-format 参数可跳过自动排版，生成原始转录文本。*\n"
 
     # 格式化视频发布日期（从 YYYYMMDD 转换为 YYYY-MM-DD）
     upload_date_raw = video_info.get('upload_date', '')
@@ -699,7 +700,7 @@ def generate_article(
 
 ---
 
-*本文由 YouTube视频转文章技能自动生成*{polish_note}
+*本文由视频转文章技能自动生成*{format_note}
 """
 
     # 保存文章
@@ -725,23 +726,22 @@ def generate_article(
     print(f"📝 转录方式: {transcript_method}")
     print()
 
-    # 检查是否需要AI重写
+    # 检查是否需要AI润色
     needs_rewrite = check_needs_ai_rewrite(transcript)
 
     if needs_rewrite or ai_rewrite:
         print("="*60)
-        print("💡 检测到转录文字缺少标点符号")
+        print("NEEDS_AI_POLISH")
+        print("="*60)
+        print(f"ARTICLE_PATH: {file_path}")
+        print("REASON: 转录文字缺少标点符号，需要AI润色为易读文章")
         print("="*60)
         print()
-
-        # 创建重写标记文件，供Claude Code自动检测
-        rewrite_marker = file_path.parent / '.rewrite_pending'
-        with open(rewrite_marker, 'w', encoding='utf-8') as f:
-            f.write(f"{file_path}\n")
-
-        print("🤖 已标记需要AI重写")
-        print()
-        print("⏳ Claude Code将自动检测并执行重写...")
+        print("Claude Code 请执行 AI 润色步骤：")
+        print(f"1. 读取文章: {file_path}")
+        print("2. 提取'详细内容'中的转录文本")
+        print("3. 按照润色要求重写为通顺易读的文章")
+        print("4. 替换原文件中的'详细内容'部分")
         print()
 
     # 显示文章内容
@@ -765,8 +765,9 @@ if __name__ == '__main__':
         print("\n选项:")
         print("  --whisper          强制使用 Whisper 转录")
         print("  --model SIZE       Whisper 模型大小 (tiny/base/small/medium/large)")
-        print("  --no-polish        禁用AI润色（默认启用）")
-        print("  --ai-rewrite       提示使用AI重写为易读版本")
+        print("  --no-format        跳过自动排版（默认启用自动排版）")
+        print("  --no-polish        (已废弃，请使用 --no-format)")
+        print("  --ai-rewrite       强制标记需要AI润色")
         print("\n示例:")
         print("  # 自动检测并生成文章（默认）")
         print("  python generate_article.py https://www.youtube.com/watch?v=xxx")
@@ -780,18 +781,18 @@ if __name__ == '__main__':
         print("  # 使用更大的 Whisper 模型（更准确但更慢）")
         print("  python generate_article.py <URL> --whisper --model small")
         print()
-        print("  # 生成后提示AI重写为易读版本")
+        print("  # 生成后标记需要AI润色")
         print("  python generate_article.py <URL> --ai-rewrite")
         print()
-        print("  # 生成原始转录（不进行AI润色）")
-        print("  python generate_article.py <URL> --no-polish")
+        print("  # 生成原始转录（不进行自动排版）")
+        print("  python generate_article.py <URL> --no-format")
         sys.exit(1)
 
     url = sys.argv[1]
     output_dir = "articles"
     whisper_model = "base"
     force_whisper = False
-    polish = True  # 默认启用AI润色
+    auto_format = True  # 默认启用自动排版
     ai_rewrite = False
 
     # 解析参数
@@ -802,15 +803,18 @@ if __name__ == '__main__':
         elif sys.argv[i] == "--model" and i + 1 < len(sys.argv):
             whisper_model = sys.argv[i + 1]
             i += 1
+        elif sys.argv[i] == "--no-format":
+            auto_format = False
         elif sys.argv[i] == "--no-polish":
-            polish = False
+            # 兼容旧参数
+            auto_format = False
         elif sys.argv[i] == "--ai-rewrite":
             ai_rewrite = True
         elif sys.argv[i] == "--polish":
-            # 兼容旧的 --polish 参数（现在默认就是启用）
-            polish = True
+            # 兼容旧参数（现在默认就是启用）
+            auto_format = True
         elif not sys.argv[i].startswith("--"):
             output_dir = sys.argv[i]
         i += 1
 
-    generate_article(url, output_dir, whisper_model=whisper_model, force_whisper=force_whisper, polish=polish, ai_rewrite=ai_rewrite)
+    generate_article(url, output_dir, whisper_model=whisper_model, force_whisper=force_whisper, auto_format=auto_format, ai_rewrite=ai_rewrite)
