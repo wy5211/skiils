@@ -77,7 +77,7 @@ def get_video_info(url, use_cookies=True):
         dict: 视频信息，包含title, channel, duration等
     """
     try:
-        cmd = ['yt-dlp', '--dump-json', '--no-playlist']
+        cmd = ['yt-dlp', '--dump-json', '--no-playlist', '--js-runtimes', 'node']
         if use_cookies:
             cmd.extend(['--cookies-from-browser', 'chrome'])
         cmd.append(url)
@@ -136,6 +136,7 @@ def extract_subtitles(url, output_dir="/tmp", languages="zh-Hans,zh-Hant,en", br
             '--skip-download',
             '--sub-format', 'vtt',
             '--cookies-from-browser', browser,
+            '--js-runtimes', 'node',
             '-o', output_template,
             url
         ]

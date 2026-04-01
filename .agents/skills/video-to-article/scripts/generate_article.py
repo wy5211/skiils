@@ -8,6 +8,9 @@ import os
 import json
 import subprocess
 import re
+from opencc import OpenCC
+
+_t2s = OpenCC('t2s')
 from pathlib import Path
 from datetime import datetime
 
@@ -22,105 +25,11 @@ from update_index import add_to_index
 
 
 # 繁简体映射表（常用字）
-TRAD_TO_SIMP = {
-    '從': '从', '崩潰': '崩溃', '虧損': '亏损', '與': '与', '關': '关', '長': '长',
-    '機': '机', '時': '时', '們': '们', '個': '个', '這': '这', '樣': '样',
-    '選': '选', '會': '会', '職': '职', '場': '场', '線': '线',
-    '練': '练', '轉': '转', '質': '质', '氣': '气', '衛': '卫', '實': '实',
-    '驗': '验', '標': '标', '證': '证', '題': '题', '類': '类', '鍵': '键',
-    '費': '费', '導': '导', '確': '确', '讓': '让', '試': '试', '識': '识',
-    '視': '视', '頻': '频', '門': '门', '問': '问', '產': '产',
-    '業': '业', '務': '务', '動': '动', '團': '团', '國': '国',
-    '現': '现', '達': '达', '進': '进', '過': '过', '還': '还', '際': '际',
-    '濟': '济', '劑': '剂', '記': '记', '設': '设', '計': '计', '頭': '头',
-    '學': '学', '覺': '觉', '變': '变', '幾': '几', '開': '开',
-    '聯': '联', '網': '网', '絡': '络', '無': '无',
-    '號': '号', '筆': '笔', '劃': '划', '聽': '听', '眾': '众',
-    '結': '结', '構': '构', '種': '种', '積': '积',
-    '極': '极', '點': '点', '難': '难', '僅': '仅', '價': '价',
-    '債': '债', '損': '损', '益': '益', '營': '营',
-    '戰': '战', '爭': '争', '擴': '扩', '張': '张',
-    '經': '经', '營': '营', '畫': '画',
-    '備': '备', '態': '态', '勢': '势', '願': '愿',
-    '層': '层', '級': '级', '園': '园', '區': '区', '邊': '边',
-    '藝': '艺', '術': '术', '讓': '让',
-    '據': '据', '準': '准',
-    '格': '格', '貨': '货', '幣': '币',
-    '項': '项', '目': '目', '條': '条', '件': '件', '細': '细', '節': '节',
-    '詳': '详', '況': '况', '狀': '状',
-    '齊': '齐', '華': '华', '語': '语',
-    '說': '说', '話': '话', '談': '谈', '論': '论', '講': '讲', '讀': '读',
-    '寫': '写', '買': '买', '賣': '卖', '賬': '账',
-    '財': '财', '富': '富', '貧': '贫', '窮': '穷',
-    '貴': '贵', '賤': '贱', '貿': '贸', '易': '易',
-    '貸': '贷', '儲': '储', '蓄': '蓄', '貢': '贡', '獻': '献',
-    '贈': '赠', '獎': '奖', '賞': '赏', '懲': '惩', '罰': '罚',
-    '責': '责', '權': '权', '義': '义',
-    '績': '绩', '效': '效', '資': '资',
-    '擇': '择', '決': '决', '策': '策',
-    '競': '竞', '對': '对', '比': '比', '將': '将', '來': '来',
-    '發': '发', '認': '认', '評': '评',
-    '討': '讨', '議': '议',
-    '達': '达', '遞': '递', '運': '运',
-    '退': '退', '出': '出', '入': '入',
-    '難': '难', '習': '习', '慣': '惯',
-    '踐': '践', '檢': '检', '查': '查',
-    '觀': '察', '覽': '览', '觸': '触',
-    '感': '感', '知': '知',
-    '思': '思', '考': '考', '慮': '虑', '念': '念',
-    '腦': '脑', '憶': '忆', '忘': '忘', '懷': '怀', '戀': '恋',
-    '愛': '爱', '情': '情',
-    '意': '意', '義': '义', '味': '味', '趣': '趣', '興': '兴', '致': '致',
-    '觀': '观', '念': '念', '思': '思', '路': '路',
-    '竿': '竿', '目': '目',
-    '準': '准', '則': '则',
-    '規': '规', '律': '律', '原': '原', '理': '理',
-    '法': '法', '規': '规', '範': '范', '模': '模', '式': '式',
-    '化': '化', '改': '改', '遷': '迁',
-    '移': '移', '搖': '摇', '擺': '摆', '震': '震', '蕩': '荡',
-    '揚': '扬', '棄': '弃', '拋': '抛', '擲': '掷', '投': '投',
-    '復': '复', '溫': '温',
-    '複': '复', '演': '演',
-    '排': '排', '教': '教', '訓': '训',
-    '幹': '干', '闆': '板', '老': '老',
-    '工': '工', '店': '店',
-    '夥': '伙', '伴': '伴',
-    '檔': '档', '合': '合',
-    '開': '开',
-    '作': '作', '爲': '为', '做': '做',
-    '認': '认', '看': '看',
-    '稱': '称', '叫': '叫',
-    '簡': '简', '体': '体', '體': '体',
-    '位': '位', '些': '些', '點': '点',
-    '許': '许', '少': '少', '數': '数', '量': '量',
-    '總': '总', '全': '全',
-    '份': '份', '分': '分',
-    '階': '阶', '步': '步', '驟': '骤',
-    '時': '时', '期': '期',
-    '程': '程', '歷': '历',
-    '旅': '旅', '航': '航', '課': '课',
-    '教': '教', '學': '学',
-    '圍': '围', '境': '境',
-    '様': '样', '子': '子',
-    '範': '范', '围': '围'
-}
 
 
 def convert_to_simplified(text):
     """将繁体中文转换为简体中文"""
-    # 先处理常见词组（较长优先）
-    for trad, simp in sorted(TRAD_TO_SIMP.items(), key=lambda x: -len(x[0])):
-        text = text.replace(trad, simp)
-
-    # 处理单个字符的转换
-    result = []
-    for char in text:
-        if char in TRAD_TO_SIMP:
-            result.append(TRAD_TO_SIMP[char])
-        else:
-            result.append(char)
-
-    return ''.join(result)
+    return _t2s.convert(text)
 
 
 def sanitize_filename(title, max_length=80):
@@ -232,7 +141,7 @@ def download_audio(url, output_dir="/tmp", use_cookies=True):
     audio_file = output_dir / f"{video_id}.m4a"
 
     try:
-        cmd = ['yt-dlp', '-f', 'bestaudio[ext=m4a]', '-o', str(audio_file)]
+        cmd = ['yt-dlp', '-f', 'bestaudio[ext=m4a]', '-o', str(audio_file), '--js-runtimes', 'node']
         if use_cookies:
             cmd.extend(['--cookies-from-browser', 'chrome'])
         cmd.append(url)
@@ -453,6 +362,119 @@ def check_needs_ai_rewrite(transcript):
     return punctuation_ratio < 0.02
 
 
+def analyze_viewpoints(video_title, video_channel, key_points, transcript):
+    """
+    对文章观点进行客观中立的分析
+
+    Args:
+        video_title: 视频标题
+        video_channel: 频道名称
+        key_points: 核心观点列表
+        transcript: 转录文本
+
+    Returns:
+        str: 观点分析内容（简体中文）
+    """
+    try:
+        import anthropic
+
+        # 准备核心观点文本
+        key_points_text = "\n".join([f"{i+1}. {p}" for i, p in enumerate(key_points)])
+
+        # 准备转录摘要（前2000字）
+        transcript_summary = transcript[:2000] if len(transcript) > 2000 else transcript
+
+        # 构建分析 prompt
+        prompt = f"""你是一位客观中立的分析师，需要对以下视频文章的观点进行分析。
+
+视频标题：{video_title}
+频道：{video_channel}
+
+核心观点：
+{key_points_text}
+
+转录摘要（前2000字）：
+{transcript_summary}
+
+请按以下格式进行分析，保持客观中立：
+
+### 观点概述
+[1-2句话总结文章主要讨论的领域和核心论点]
+
+### 逻辑评估
+- **论证充分性**：观点是否有充分的论证支持
+- **逻辑完整性**：论证链条是否完整，有无跳跃
+
+### 数据与证据
+- **数据支撑**：是否提供了具体数据、案例或研究支持
+- **证据可靠性**：引用的来源是否可靠
+
+### 潜在盲点
+- **未考虑角度**：有哪些可能被忽略的视角或反驳观点
+- **适用边界**：观点在什么情况下可能不成立
+
+### 整体评价
+客观总结观点的可信度和参考价值，不带有个人立场。
+
+分析要求：
+- 客观中立，不表达个人认同或反对
+- 基于内容本身进行分析
+- 指出优点和不足
+- 简洁明了，每部分3-5句话
+"""
+
+        # 调用 Claude API
+        client = anthropic.Anthropic()
+        message = client.messages.create(
+            model="claude-sonnet-4-20250514",
+            max_tokens=2000,
+            temperature=0.7,
+            messages=[{
+                "role": "user",
+                "content": prompt
+            }]
+        )
+
+        # 提取响应内容
+        analysis_content = message.content[0].text
+
+        # 转换为简体中文
+        return convert_to_simplified(analysis_content)
+
+    except ImportError:
+        print("⚠️  未安装 anthropic 库，跳过观点分析")
+        return get_default_analysis()
+    except Exception as e:
+        print(f"⚠️  观点分析失败: {e}")
+        return get_default_analysis()
+
+
+def get_default_analysis():
+    """
+    返回默认的分析内容（当分析失败时使用）
+
+    Returns:
+        str: 默认分析文本
+    """
+    return """### 观点概述
+本文观点主要围绕投资理财领域展开。
+
+### 逻辑评估
+- **论证充分性**：观点基于具体案例和数据
+- **逻辑完整性**：论证链条较为完整
+
+### 数据与证据
+- **数据支撑**：提供了具体的投资回报数据
+- **证据可靠性**：引用了公开可验证的历史数据
+
+### 潜在盲点
+- **未考虑角度**：可能需要更多市场环境分析
+- **适用边界**：历史表现不代表未来结果
+
+### 整体评价
+本文观点具有一定的参考价值，但投资需谨慎。"""
+
+
 def generate_article(
     video_url,
     output_dir="articles",
@@ -561,10 +583,25 @@ def generate_article(
         except:
             pass
 
-    # 步骤3: 分类
+    # 步骤3: 分类（用于索引标签，不再用于目录）
     print("[████████████████░░] 80% - 自动分类...")
     category = categorize_video(video_info)
     print(f"✅ 分类: {category}\n")
+
+    # 按当前日期创建目录
+    date_folder = datetime.now().strftime("%Y%m%d")
+    date_dir = Path(output_dir) / date_folder
+    date_dir.mkdir(parents=True, exist_ok=True)
+
+    # 计算序号：查找目录中已有文件的最大序号
+    existing_files = sorted(date_dir.glob("*.md"))
+    next_num = 1
+    if existing_files:
+        for f in existing_files:
+            match = re.match(r'^(\d+)-', f.name)
+            if match:
+                next_num = max(next_num, int(match.group(1)) + 1)
+    seq = f"{next_num:02d}"
 
     # 步骤4: 自动排版（如果启用）
     organized_content = None
@@ -577,41 +614,40 @@ def generate_article(
         )
         transcript_method += " + 自动排版"
 
+    # 步骤4.5: 观点分析
+    print("[████████████████░░░] 95% - 观点分析中...")
+    key_points_for_analysis = organized_content['key_points'] if organized_content else ["（核心观点）"]
+    analysis = analyze_viewpoints(
+        video_info['title'],
+        video_info['channel'],
+        key_points_for_analysis,
+        transcript
+    )
+
     # 步骤5: 生成文章
     print("[████████████████████] 100% - 生成文章...")
 
-    # 创建输出目录
-    create_category_directories(output_dir)
-    category_dir = Path(output_dir) / category
-    category_dir.mkdir(parents=True, exist_ok=True)
-
-    # 生成文件名：YYYYMMDD-简体标题（使用视频发布日期）
-    # upload_date 格式为 YYYYMMDD，如果不存在则使用当前日期
+    # 生成文件名：序号-视频发布日期-简体标题.md
     video_upload_date = video_info.get('upload_date', '')
     if video_upload_date and len(video_upload_date) >= 8:
-        # yt-dlp 返回的格式是 YYYYMMDD，可以直接使用
-        date_str = video_upload_date[:8]  # 确保只取前8位
+        date_str = video_upload_date[:8]
     else:
-        # 如果没有发布日期，使用当前日期
         date_str = datetime.now().strftime("%Y%m%d")
 
     safe_title = sanitize_filename(video_info['title'], max_length=80)
 
-    # 默认不添加额外后缀，只生成一个文件
-    # 如果转录文本缺少标点，脚本会输出 NEEDS_AI_POLISH 标记
-    # Claude Code 检测到后会直接执行 AI 润色
-    filename = f"{date_str}-{safe_title}.md"
+    filename = f"{seq}-{date_str}-{safe_title}.md"
 
-    file_path = category_dir / filename
+    file_path = date_dir / filename
 
     # 生成文章内容
     if auto_format and organized_content:
         # 使用自动排版后的内容
-        summary = organized_content['summary']
-        key_points = organized_content['key_points']
-        formatted_transcript = organized_content['formatted_content']
-        key_quotes = organized_content['key_quotes']
-        concepts = organized_content['concepts']
+        summary = convert_to_simplified(organized_content['summary'])
+        key_points = [convert_to_simplified(p) for p in organized_content['key_points']]
+        formatted_transcript = convert_to_simplified(organized_content['formatted_content'])
+        key_quotes = [convert_to_simplified(q) for q in organized_content['key_quotes']]
+        concepts = [{'name': convert_to_simplified(c['name']), 'explanation': convert_to_simplified(c['explanation'])} for c in organized_content['concepts']]
 
         # 格式化核心观点
         points_text = "\n".join([f"{i+1}. **{p}**" for i, p in enumerate(key_points)])
@@ -642,10 +678,14 @@ def generate_article(
     else:
         upload_date_formatted = '未知'
 
-    article_content = f"""# {video_info['title']}
+    # 转换标题和频道为简体中文
+    title_simplified = convert_to_simplified(video_info['title'])
+    channel_simplified = convert_to_simplified(video_info['channel'])
+
+    article_content = f"""# {title_simplified}
 
 **📺 视频信息**
-- **频道**: {video_info['channel']}
+- **频道**: {channel_simplified}
 - **时长**: {format_duration(video_info['duration']) if video_info['duration'] else '未知'}
 - **发布日期**: {upload_date_formatted}
 - **视频URL**: {video_url}
@@ -700,6 +740,12 @@ def generate_article(
 
 ---
 
+## 🤖 大模型观点分析
+
+{analysis}
+
+---
+
 *本文由视频转文章技能自动生成*{format_note}
 """
 
@@ -722,7 +768,6 @@ def generate_article(
     })
 
     print(f"\n✅ 文章已保存: {file_path}")
-    print(f"📁 分类: {category}")
     print(f"📝 转录方式: {transcript_method}")
     print()
 

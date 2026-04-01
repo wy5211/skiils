@@ -7,7 +7,7 @@ from pathlib import Path
 from datetime import datetime
 
 
-INDEX_FILE = "articles/其他/index.json"
+INDEX_FILE = "articles/index.json"
 
 
 def init_index():
