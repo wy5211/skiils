@@ -588,8 +588,8 @@ def generate_article(
     category = categorize_video(video_info)
     print(f"✅ 分类: {category}\n")
 
-    # 按当前日期创建目录
-    date_folder = datetime.now().strftime("%Y%m%d")
+    # 按当前月份创建目录
+    date_folder = datetime.now().strftime("%Y%m")
     date_dir = Path(output_dir) / date_folder
     date_dir.mkdir(parents=True, exist_ok=True)
 
