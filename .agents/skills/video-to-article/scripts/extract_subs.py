@@ -65,21 +65,21 @@ def extract_video_id(url):
     return hashlib.md5(url.encode()).hexdigest()[:8]
 
 
-def get_video_info(url, use_cookies=True):
+def get_video_info(url, cookies_file=None):
     """
     获取视频元信息
 
     Args:
         url: YouTube视频URL
-        use_cookies: 是否使用浏览器cookies
+        cookies_file: cookies文件路径（可选）
 
     Returns:
         dict: 视频信息，包含title, channel, duration等
     """
     try:
-        cmd = ['yt-dlp', '--dump-json', '--no-playlist', '--js-runtimes', 'node']
-        if use_cookies:
-            cmd.extend(['--cookies-from-browser', 'chrome'])
+        cmd = ['yt-dlp', '--dump-json', '--no-playlist', '--no-check-certificates', '--user-agent', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36']
+        if cookies_file:
+            cmd.extend(['--cookies', cookies_file])
         cmd.append(url)
 
         result = subprocess.run(cmd, capture_output=True, text=True, check=True)
@@ -104,7 +104,7 @@ def get_video_info(url, use_cookies=True):
         return None
 
 
-def extract_subtitles(url, output_dir="/tmp", languages="zh-Hans,zh-Hant,en", browser="chrome"):
+def extract_subtitles(url, output_dir="/tmp", languages="zh-Hans,zh-Hant,en", cookies_file=None):
     """
     提取视频字幕
 
@@ -112,7 +112,7 @@ def extract_subtitles(url, output_dir="/tmp", languages="zh-Hans,zh-Hant,en", br
         url: YouTube视频URL
         output_dir: 输出目录
         languages: 优先语言列表（逗号分隔）
-        browser: 用于读取cookies的浏览器
+        cookies_file: cookies文件路径（可选）
 
     Returns:
         dict: 包含vtt文件路径和语言信息
@@ -135,20 +135,23 @@ def extract_subtitles(url, output_dir="/tmp", languages="zh-Hans,zh-Hant,en", br
             '--sub-lang', languages,
             '--skip-download',
             '--sub-format', 'vtt',
-            '--cookies-from-browser', browser,
-            '--js-runtimes', 'node',
+            '--no-check-certificates',
+            '--user-agent', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
             '-o', output_template,
             url
         ]
+        if cookies_file:
+            cmd.insert(-1, '--cookies')
+            cmd.insert(-1, cookies_file)
 
         print(f"🔄 正在提取字幕...")
         result = subprocess.run(cmd, capture_output=True, text=True)
 
         if result.returncode != 0:
             # 如果有cookies失败，尝试不用cookies
-            if 'cookies' in result.stderr.lower():
-                print("⚠️  使用浏览器cookies失败，尝试直接提取...")
-                cmd = [c for c in cmd if c != '--cookies-from-browser' and c != browser]
+            if 'cookies' in result.stderr.lower() or cookies_file:
+                print("⚠️  使用cookies失败，尝试直接提取...")
+                cmd = [c for c in cmd if c != '--cookies' and c != cookies_file]
                 result = subprocess.run(cmd, capture_output=True, text=True)
 
             if result.returncode != 0:

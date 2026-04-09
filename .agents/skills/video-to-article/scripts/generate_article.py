@@ -112,18 +112,19 @@ def format_transcript_paragraphs(text, sentences_per_paragraph=5):
     return '\n\n'.join(paragraphs)
 
 
-def check_subtitles_available(url):
+def check_subtitles_available(url, cookies_file=None):
     """
     检查视频是否有可用字幕
 
     Args:
         url: YouTube视频URL
+        cookies_file: cookies文件路径（可选）
 
     Returns:
         tuple: (是否有字幕, 字幕数据)
     """
     try:
-        subs_data = extract_subtitles(url)
+        subs_data = extract_subtitles(url, cookies_file=cookies_file)
         if subs_data and subs_data.get('vtt_files'):
             return True, subs_data
         return False, None
@@ -132,28 +133,52 @@ def check_subtitles_available(url):
         return False, None
 
 
-def download_audio(url, output_dir="/tmp", use_cookies=True):
+def download_audio(url, output_dir="/tmp", cookies_file=None):
     """下载视频音频"""
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
 
     video_id = extract_video_id(url)
     audio_file = output_dir / f"{video_id}.m4a"
+    video_file = output_dir / f"{video_id}.mp4"
 
     try:
-        cmd = ['yt-dlp', '-f', 'bestaudio[ext=m4a]', '-o', str(audio_file), '--js-runtimes', 'node']
-        if use_cookies:
-            cmd.extend(['--cookies-from-browser', 'chrome'])
+        # 首先尝试下载音频
+        cmd = ['yt-dlp', '-f', 'bestaudio/best', '-o', str(audio_file), '--no-check-certificates', '--user-agent', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36']
+        if cookies_file:
+            cmd.extend(['--cookies', cookies_file])
         cmd.append(url)
 
         print("📥 下载音频...")
         result = subprocess.run(cmd, capture_output=True, text=True)
 
-        if result.returncode != 0 or not audio_file.exists():
+        if result.returncode == 0 and audio_file.exists():
+            print(f"✅ 音频已下载")
+            return str(audio_file)
+
+        # 如果音频下载失败，尝试下载视频然后提取音频
+        print("⚠️  音频下载失败，尝试下载视频...")
+        video_file.unlink(missing_ok=True)
+        cmd = ['yt-dlp', '-f', '18', '--extractor-args', 'youtube:player_client=android',
+               '-o', str(video_file), url]
+        result = subprocess.run(cmd, capture_output=True, text=True)
+
+        if result.returncode != 0 or not video_file.exists():
             return None
 
-        print(f"✅ 音频已下载")
-        return str(audio_file)
+        # 使用 ffmpeg 从视频提取音频
+        print("🎛️  提取音频...")
+        cmd = ['ffmpeg', '-i', str(video_file), '-vn', '-acodec', 'aac', '-b:a', '128k',
+               '-y', str(audio_file)]
+        result = subprocess.run(cmd, capture_output=True, text=True)
+
+        if result.returncode == 0 and audio_file.exists():
+            # 清理视频文件
+            video_file.unlink(missing_ok=True)
+            print(f"✅ 音频已提取")
+            return str(audio_file)
+
+        return None
 
     except Exception as e:
         print(f"❌ 音频下载失败: {e}")
@@ -482,7 +507,8 @@ def generate_article(
     whisper_model="base",
     force_whisper=False,
     auto_format=True,
-    ai_rewrite=False
+    ai_rewrite=False,
+    cookies_file=None
 ):
     """
     将视频转换为结构化文章（智能选择方案）
@@ -505,7 +531,7 @@ def generate_article(
 
     # 步骤1: 获取视频信息
     print("[████░░░░░░░░░░░░░░░] 20% - 获取视频信息...")
-    video_info = get_video_info(video_url)
+    video_info = get_video_info(video_url, cookies_file=cookies_file)
     if not video_info:
         print("❌ 无法获取视频信息")
         return None
@@ -527,7 +553,7 @@ def generate_article(
         transcript_method = "Whisper AI (强制模式)"
     else:
         print("[████████░░░░░░░░░░] 40% - 检查字幕...")
-        has_subs, subs_data = check_subtitles_available(video_url)
+        has_subs, subs_data = check_subtitles_available(video_url, cookies_file=cookies_file)
 
         if has_subs:
             # 方案A: 使用字幕
@@ -563,7 +589,7 @@ def generate_article(
     if not transcript:
         print("[████████████░░░░░░] 60% - Whisper 转录中...")
 
-        audio_file = download_audio(video_url)
+        audio_file = download_audio(video_url, cookies_file=cookies_file)
         if not audio_file:
             print("❌ 音频下载失败，无法继续")
             return None
@@ -839,6 +865,7 @@ if __name__ == '__main__':
     force_whisper = False
     auto_format = True  # 默认启用自动排版
     ai_rewrite = False
+    cookies_file = None
 
     # 解析参数
     i = 2
@@ -858,8 +885,11 @@ if __name__ == '__main__':
         elif sys.argv[i] == "--polish":
             # 兼容旧参数（现在默认就是启用）
             auto_format = True
+        elif sys.argv[i] == "--cookies" and i + 1 < len(sys.argv):
+            cookies_file = sys.argv[i + 1]
+            i += 1
         elif not sys.argv[i].startswith("--"):
             output_dir = sys.argv[i]
         i += 1
 
-    generate_article(url, output_dir, whisper_model=whisper_model, force_whisper=force_whisper, auto_format=auto_format, ai_rewrite=ai_rewrite)
+    generate_article(url, output_dir, whisper_model=whisper_model, force_whisper=force_whisper, auto_format=auto_format, ai_rewrite=ai_rewrite, cookies_file=cookies_file)
