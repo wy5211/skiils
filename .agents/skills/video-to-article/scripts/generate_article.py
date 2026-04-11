@@ -361,30 +361,19 @@ def extract_concepts(transcript):
     return concepts[:3] if concepts else [{'name': '核心概念', 'explanation': '（需要从内容中手动提取重要概念）'}]
 
 
-def check_needs_ai_rewrite(transcript):
+def check_needs_ai_rewrite(transcript, method_used=""):
     """
     检查转录文本是否需要AI重写
 
     Args:
         transcript: 转录文本
+        method_used: 转录方式（Whisper/字幕）
 
     Returns:
         bool: True表示需要AI重写
     """
-    # 检查标点符号比例
-    total_chars = len(transcript)
-    if total_chars == 0:
-        return False
-
-    # 统计常见标点符号
-    punctuation_count = transcript.count('。') + transcript.count('，') + \
-                       transcript.count('！') + transcript.count('？') + \
-                       transcript.count('.') + transcript.count(',') + \
-                       transcript.count('!') + transcript.count('?')
-
-    # 如果标点符号比例低于2%，说明需要AI重写
-    punctuation_ratio = punctuation_count / total_chars
-    return punctuation_ratio < 0.02
+    # 所有文章都需要 AI 润色，无论转录方式和标点符号多少
+    return True
 
 
 def analyze_viewpoints(video_title, video_channel, key_points, transcript):
@@ -798,21 +787,21 @@ def generate_article(
     print()
 
     # 检查是否需要AI润色
-    needs_rewrite = check_needs_ai_rewrite(transcript)
+    needs_rewrite = check_needs_ai_rewrite(transcript, transcript_method)
 
     if needs_rewrite or ai_rewrite:
         print("="*60)
         print("NEEDS_AI_POLISH")
         print("="*60)
         print(f"ARTICLE_PATH: {file_path}")
-        print("REASON: 转录文字缺少标点符号，需要AI润色为易读文章")
+        print("REASON: 所有文章都需要AI润色为易读文章")
         print("="*60)
         print()
         print("Claude Code 请执行 AI 润色步骤：")
         print(f"1. 读取文章: {file_path}")
-        print("2. 提取'详细内容'中的转录文本")
+        print("2. 提取转录文本和视频信息")
         print("3. 按照润色要求重写为通顺易读的文章")
-        print("4. 替换原文件中的'详细内容'部分")
+        print("4. 替换原文件内容")
         print()
 
     # 显示文章内容

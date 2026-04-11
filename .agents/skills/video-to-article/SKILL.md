@@ -34,10 +34,14 @@ date_added: "2026-03-23"
 
 ```
 Step 1: generate_article.py → 提取转录 + 自动排版 + 观点分析 → 生成初始文章
-Step 2: 读脚本输出，检查是否包含 NEEDS_AI_POLISH 标记
-Step 3: 如需要 → 执行 AI 润色 → 替换原文件
-        如不需要 → 文章已完成
+Step 2: 读脚本输出，检查 NEEDS_AI_POLISH 标记（所有文章都会标记）
+Step 3: 执行 AI 润色 → 替换原文件
 ```
+
+**重要说明：**
+- **所有文章都需要 AI 润色**，无论转录方式（字幕/Whisper）和标点符号多少
+- 脚本生成的初始文章只是结构化的转录文本，需要 AI 重写为通顺易读的文章
+- AI 润色是必须步骤，不是可选步骤
 
 **新增：观点分析**
 - 每篇文章生成后自动进行 AI 观点分析
@@ -55,7 +59,7 @@ python3 .agents/skills/video-to-article/scripts/generate_article.py "$VIDEO_URL"
 - 检测字幕可用性，无字幕则切换 Whisper
 - 自动排版（段落分割、观点/金句/概念提取）
 - 按日期保存到 `articles/YYYYMMDD/` 目录
-- 如果转录文本缺少标点（标点比例 < 2%），输出中会包含 `NEEDS_AI_POLISH` 标记
+- **所有文章都会输出 `NEEDS_AI_POLISH` 标记，需要执行 AI 润色步骤**
 
 **可选参数：**
 - `--whisper` 强制使用 Whisper 转录
@@ -63,22 +67,22 @@ python3 .agents/skills/video-to-article/scripts/generate_article.py "$VIDEO_URL"
 - `--no-format` 跳过自动排版
 - `--ai-rewrite` 强制标记需要 AI 润色
 
-#### Step 2: 判断是否需要 AI 润色
+#### Step 2: 确认需要 AI 润色
 
-读脚本的输出。如果看到以下标记，说明需要执行 Step 3：
+读脚本的输出。**所有文章都会显示以下标记**，需要执行 Step 3：
 
 ```
 ============================================================
 NEEDS_AI_POLISH
 ============================================================
 ARTICLE_PATH: articles/20260330/01-20260321-xxx.md
-REASON: 转录文字缺少标点符号，需要AI润色为易读文章
+REASON: 所有文章都需要AI润色为易读文章
 ============================================================
 ```
 
-#### Step 3: AI 润色文章
+#### Step 3: AI 润色文章（必须执行）
 
-读取 `ARTICLE_PATH` 指向的文章文件，提取转录内容，按以下要求润色为通顺易读的文章。
+读取 `ARTICLE_PATH` 指向的文章文件，提取转录内容和视频信息，按以下要求润色为通顺易读的文章。
 
 **核心原则：去除废话，保留有价值的信息，长度由内容决定。**
 
@@ -247,5 +251,8 @@ brew install ffmpeg            # 可选
 
 ## Version
 
-**Version:** 4.3.0
-**Last Updated:** 2026-04-01
+**Version:** 4.4.0
+**Last Updated:** 2026-04-09
+**Changes:**
+- 所有文章现在都需要 AI 润色（无论转录方式和标点符号多少）
+- 移除了标点符号比例检测逻辑
