@@ -9,6 +9,46 @@ import json
 import subprocess
 import re
 from opencc import OpenCC
+from pathlib import Path
+from datetime import datetime
+
+
+def load_claude_code_config():
+    """
+    从 Claude Code 的 settings.json 加载配置
+
+    Returns:
+        dict: 配置字典，如果加载失败返回 None
+    """
+    try:
+        config_path = Path.home() / '.claude' / 'settings.json'
+        if config_path.exists():
+            with open(config_path, 'r', encoding='utf-8') as f:
+                config = json.load(f)
+                # 从 env 部分提取环境变量
+                env_vars = config.get('env', {})
+
+                # 映射环境变量名称
+                env_mapping = {
+                    'ANTHROPIC_AUTH_TOKEN': 'ANTHROPIC_API_KEY',
+                    'ANTHROPIC_BASE_URL': 'ANTHROPIC_BASE_URL'
+                }
+
+                # 设置环境变量
+                for old_key, new_key in env_mapping.items():
+                    if old_key in env_vars:
+                        os.environ[new_key] = env_vars[old_key]
+                        print(f"✅ 已加载 Claude Code 配置: {new_key}")
+
+                return env_vars
+    except Exception as e:
+        print(f"⚠️  无法加载 Claude Code 配置: {e}")
+        return None
+    return None
+
+
+# 启动时加载配置
+load_claude_code_config()
 
 _t2s = OpenCC('t2s')
 from pathlib import Path
@@ -399,7 +439,7 @@ def analyze_viewpoints(video_title, video_channel, key_points, transcript):
         transcript_summary = transcript[:2000] if len(transcript) > 2000 else transcript
 
         # 构建分析 prompt
-        prompt = f"""你是一位客观中立的分析师，需要对以下视频文章的观点进行分析。
+        prompt = f"""你是一位批判性思维分析师，需要对以下视频文章的观点进行深度分析，帮助读者进行独立思考和判断。
 
 视频标题：{video_title}
 频道：{video_channel}
@@ -410,37 +450,74 @@ def analyze_viewpoints(video_title, video_channel, key_points, transcript):
 转录摘要（前2000字）：
 {transcript_summary}
 
-请按以下格式进行分析，保持客观中立：
+请按以下格式进行分析，保持批判性和客观性：
 
 ### 观点概述
 [1-2句话总结文章主要讨论的领域和核心论点]
 
-### 逻辑评估
-- **论证充分性**：观点是否有充分的论证支持
-- **逻辑完整性**：论证链条是否完整，有无跳跃
+### 正面论证
+- 核心论点有哪些合理之处
+- 支持证据的强度和可信度如何
+- 论证链条的完整性
 
-### 数据与证据
-- **数据支撑**：是否提供了具体数据、案例或研究支持
-- **证据可靠性**：引用的来源是否可靠
+### 反面论证
+- 核心论点可能存在什么漏洞
+- 被忽略的反例和反驳证据
+- 逻辑谬误识别（如以偏概全、因果混淆、幸存者偏差等）
+- 前提假设的质疑
+- 如果反对者会怎么反驳
 
-### 潜在盲点
-- **未考虑角度**：有哪些可能被忽略的视角或反驳观点
-- **适用边界**：观点在什么情况下可能不成立
+### 适用边界
+- 这个观点在什么情况下适用
+- 在什么情况下不适用
+- 需要/不适用于什么样的人群或情境
+- 有哪些限制条件和前提
+- 盲目应用可能带来的风险
 
-### 整体评价
-客观总结观点的可信度和参考价值，不带有个人立场。
+### 认知偏差检查
+- **确认偏差**：是否只关注支持自己观点的证据
+- **幸存者偏差**：成功案例是否有代表性
+- **可得性偏差**：是否被近期或显著案例影响判断
+- **框架效应**：表述方式如何影响理解
+- **作者立场**：可能的偏见、立场或利益冲突
+
+### 值得深思的问题
+提出3-5个引导深度思考的问题：
+- 这个观点颠覆了什么常识认知
+- 这个观点在什么情况下会不成立
+- 有哪些替代解释可能被忽略
+- 个人经历中有支持或反驳的例子吗
+- 这个观点的长期影响是什么
+
+### 延伸思考方向
+- **理论层面**：可以对比哪些其他理论或观点
+- **实践层面**：如何验证或应用到实际情况
+- **知识补充**：想深入了解可以看什么
+- **讨论话题**：最有争议的部分是什么，适合在什么场合讨论
 
 分析要求：
-- 客观中立，不表达个人认同或反对
-- 基于内容本身进行分析
-- 指出优点和不足
-- 简洁明了，每部分3-5句话
+- 保持批判性思维，不盲目认同也不完全否定
+- 指出优点和不足，提供反向观点
+- 帮助读者建立独立思考框架
+- 每部分简洁明了，3-5句话
 """
 
         # 调用 Claude API
-        client = anthropic.Anthropic()
+        # 从环境变量读取配置
+        api_key = os.environ.get('ANTHROPIC_API_KEY')
+        base_url = os.environ.get('ANTHROPIC_BASE_URL')
+
+        # 如果有自定义 base_url，使用自定义配置
+        if base_url and api_key:
+            # 注意：智谱 API 使用 glm-4.7 模型
+            client = anthropic.Anthropic(api_key=api_key, base_url=base_url)
+            model_name = os.environ.get('ANTHROPIC_DEFAULT_SONNET_MODEL', 'glm-4.7')
+        else:
+            client = anthropic.Anthropic()
+            model_name = "claude-sonnet-4-20250514"
+
         message = client.messages.create(
-            model="claude-sonnet-4-20250514",
+            model=model_name,
             max_tokens=2000,
             temperature=0.7,
             messages=[{
@@ -471,22 +548,40 @@ def get_default_analysis():
         str: 默认分析文本
     """
     return """### 观点概述
-本文观点主要围绕投资理财领域展开。
+本文观点主要围绕相关领域展开，具体内容请查看文章正文。
 
-### 逻辑评估
-- **论证充分性**：观点基于具体案例和数据
-- **逻辑完整性**：论证链条较为完整
+### 正面论证
+- **核心论点的合理之处**：观点基于一定的事实或逻辑推演
+- **支持证据**：可能包含了一些案例或数据支撑
 
-### 数据与证据
-- **数据支撑**：提供了具体的投资回报数据
-- **证据可靠性**：引用了公开可验证的历史数据
+### 反面论证
+- **潜在漏洞**：论证可能存在不够严谨的地方
+- **逻辑谬误风险**：需要注意以偏概全、因果混淆等问题
+- **前提假设**：某些前提可能需要进一步验证
 
-### 潜在盲点
-- **未考虑角度**：可能需要更多市场环境分析
-- **适用边界**：历史表现不代表未来结果
+### 适用边界
+- **适用范围**：观点可能在特定情境下成立
+- **限制条件**：应用时需要考虑个人情况和环境因素
+- **风险提示**：盲目应用可能导致不当结论
 
-### 整体评价
-本文观点具有一定的参考价值，但投资需谨慎。"""
+### 认知偏差检查
+- **确认偏差**：是否只关注支持自己观点的证据
+- **幸存者偏差**：成功案例是否有代表性
+- **可得性偏差**：是否被近期或显著案例影响判断
+- **框架效应**：表述方式可能影响理解
+
+### 值得深思的问题
+- 这个观点在什么情况下会不成立？
+- 有哪些替代解释可能被忽略？
+- 这个观点的长期影响是什么？
+
+### 延伸思考方向
+- 可以对比哪些其他理论或观点
+- 如何在实际生活中验证或应用
+- 想深入了解可以阅读哪些相关材料
+
+### 分析说明
+由于未安装 AI 分析库或分析失败，以上为默认模板。建议安装 anthropic 库并配置 API Key 以获得深度批判性分析。"""
 
 
 def generate_article(
