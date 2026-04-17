@@ -39,11 +39,13 @@ Step 3: 执行 AI 润色 → 替换原文件
 ```
 
 **重要说明：**
-- **AI 润色是可选步骤**，只有用户明确要求"需要AI润色"或"润色这篇文章"时才执行
-- 脚本生成的初始文章只是结构化的转录文本，需要 AI 重写为通顺易读的文章
-- AI 润色是必须步骤，不是可选步骤
+
+- **AI 润色是必须步骤**，脚本生成文章后自动执行
+- 脚本生成的初始文章只是结构化的转录文本，必须通过 AI 重写为通顺易读的文章
+- AI 润色不需要用户明确要求，会在文章生成后自动执行
 
 **新增：观点分析**
+
 - 每篇文章生成后自动进行 AI 观点分析
 - 分析内容包括：观点概述、逻辑评估、数据与证据、潜在盲点、整体评价
 - 采用客观中立风格，不表达个人立场
@@ -56,12 +58,14 @@ python3 skills/video-to-article/scripts/generate_article.py "$VIDEO_URL"
 ```
 
 脚本会自动：
+
 - 检测字幕可用性，无字幕则切换 Whisper
 - 自动排版（段落分割、观点/金句/概念提取）
 - 按日期保存到 `~/Desktop/articles/YYYYMM/` 目录
 - 完成后输出文章路径
 
 **可选参数：**
+
 - `--whisper` 强制使用 Whisper 转录
 - `--model SIZE` 选择 Whisper 模型大小
 - `--no-format` 跳过自动排版
@@ -113,7 +117,7 @@ ARTICLE_PATH: articles/20260330/01-20260321-xxx.md
 
 1. **[观点标题]** — [适当展开，2-3句话，包含关键数据或案例]
 2. **[观点标题]** — [适当展开]
-...
+   ...
 
 ## 详细内容
 
@@ -129,12 +133,13 @@ ARTICLE_PATH: articles/20260330/01-20260321-xxx.md
 
 > "[金句1]"
 > "[金句2]"
-...
+> ...
 
 #标签1 #标签2 #标签3
 ```
 
 **注意事项：**
+
 - 不要添加视频中没有的信息
 - 保持客观，不夸大其词
 - 数据和事实要准确
@@ -224,6 +229,7 @@ skills/video-to-article/
 ## Triggers
 
 This skill activates on:
+
 - 用户消息中直接包含视频链接（**最高优先级**）：
   - YouTube: `youtube.com/watch?v=`、`youtu.be/`
   - Bilibili: `bilibili.com/video/`、`b23.tv/`
@@ -238,11 +244,13 @@ This skill activates on:
 ## Requirements
 
 ### 基础要求
+
 - **Python 3.x**
 - **yt-dlp** (`pip install yt-dlp`)
 - **Browser cookies** (for accessing restricted content)
 
 ### 可选（无字幕视频）
+
 - **openai-whisper** (`pip install openai-whisper`)
 - **FFmpeg** (`brew install ffmpeg`)
 
@@ -259,6 +267,7 @@ brew install ffmpeg            # 可选
 **Version:** 4.6.0
 **Last Updated:** 2026-04-13
 **Changes:**
+
 - **强制输出简体中文**：AI润色后的文章必须使用简体中文，即使视频原内容为繁体中文
 - AI 润色改为可选步骤，只有用户明确要求时才执行
 - 默认生成结构化转录文章，保持原文表达方式
