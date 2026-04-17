@@ -60,8 +60,7 @@ sys.path.insert(0, str(script_dir))
 
 from extract_subs import get_video_info, extract_subtitles, extract_video_id, format_duration
 from parse_vtt import parse_vtt
-from categorize import categorize_video, create_category_directories
-from update_index import add_to_index
+from categorize import categorize_video
 
 
 # 繁简体映射表（常用字）
@@ -586,7 +585,7 @@ def get_default_analysis():
 
 def generate_article(
     video_url,
-    output_dir="articles",
+    output_dir=str(Path.home() / "Desktop" / "articles"),
     display=True,
     whisper_model="base",
     force_whisper=False,
@@ -863,20 +862,6 @@ def generate_article(
     with open(file_path, 'w', encoding='utf-8') as f:
         f.write(article_content)
 
-    # 更新索引
-    tags = [category.replace(' ', '')]
-    if "Whisper" in transcript_method:
-        tags.append("Whisper转录")
-
-    add_to_index({
-        "title": video_info['title'],
-        "video_id": video_id,
-        "channel": video_info['channel'],
-        "category": category,
-        "file_path": str(file_path.relative_to(output_dir)),
-        "tags": tags
-    })
-
     print(f"\n✅ 文章已保存: {file_path}")
     print(f"📝 转录方式: {transcript_method}")
     print()
@@ -944,7 +929,7 @@ if __name__ == '__main__':
         sys.exit(1)
 
     url = sys.argv[1]
-    output_dir = "articles"
+    output_dir = str(Path.home() / "Desktop" / "articles")
     whisper_model = "base"
     force_whisper = False
     auto_format = True  # 默认启用自动排版

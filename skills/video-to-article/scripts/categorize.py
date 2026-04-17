@@ -84,34 +84,6 @@ def categorize_video(video_info: Dict) -> str:
     return "其他"
 
 
-def create_category_directories(base_path: str = "articles"):
-    """
-    创建所有分类目录
-
-    Args:
-        base_path: 基础路径
-    """
-    from pathlib import Path
-
-    categories = list(CATEGORY_KEYWORDS.keys()) + ["其他"]
-
-    for category in categories:
-        category_path = Path(base_path) / category
-        category_path.mkdir(parents=True, exist_ok=True)
-
-    print(f"✅ 已创建分类目录: {', '.join(categories)}")
-
-
-def get_all_categories() -> list:
-    """
-    获取所有分类名称
-
-    Returns:
-        list: 分类列表
-    """
-    return list(CATEGORY_KEYWORDS.keys()) + ["其他"]
-
-
 if __name__ == '__main__':
     # 测试用例
     test_videos = [

@@ -52,13 +52,13 @@ Step 3: 执行 AI 润色 → 替换原文件
 #### Step 1: 生成初始文章
 
 ```bash
-python3 .agents/skills/video-to-article/scripts/generate_article.py "$VIDEO_URL"
+python3 skills/video-to-article/scripts/generate_article.py "$VIDEO_URL"
 ```
 
 脚本会自动：
 - 检测字幕可用性，无字幕则切换 Whisper
 - 自动排版（段落分割、观点/金句/概念提取）
-- 按日期保存到 `articles/YYYYMMDD/` 目录
+- 按日期保存到 `~/Desktop/articles/YYYYMM/` 目录
 - 完成后输出文章路径
 
 **可选参数：**
@@ -151,7 +151,7 @@ ARTICLE_PATH: articles/20260330/01-20260321-xxx.md
 
 当用户要求润色时：
 
-1. 读取指定的文章文件（或查找 `articles/` 下最新的 `.md` 文件）
+1. 读取指定的文章文件（或查找 `~/Desktop/articles/` 下最新的 `.md` 文件）
 2. 提取文章中的内容/转录文本
 3. 按场景 A Step 3 的润色要求和模板重写
 4. 用润色后的内容完整替换原文件
@@ -160,7 +160,7 @@ ARTICLE_PATH: articles/20260330/01-20260321-xxx.md
 
 ```bash
 # 查找最新文章
-find articles/ -name "*.md" -type f -exec ls -t {} + | head -1
+find ~/Desktop/articles/ -name "*.md" -type f -exec ls -t {} + | head -1
 ```
 
 ---
@@ -196,7 +196,7 @@ find articles/ -name "*.md" -type f -exec ls -t {} + | head -1
 ## File Structure
 
 ```
-.agents/skills/video-to-article/
+skills/video-to-article/
 ├── SKILL.md                 # This file
 ├── README.md                # User documentation
 ├── CHANGELOG.md             # Version history
@@ -204,21 +204,19 @@ find articles/ -name "*.md" -type f -exec ls -t {} + | head -1
     ├── extract_subs.py      # Extract subtitles using yt-dlp
     ├── parse_vtt.py         # Parse VTT format subtitles
     ├── categorize.py        # Auto-categorize video topics
-    ├── generate_article.py  # Main script: generate structured article
-    └── update_index.py      # Update article index
+    └── generate_article.py  # Main script: generate structured article
 ```
 
 ## Directory Layout
 
 ```
-articles/
+~/Desktop/articles/
 ├── 202603/
 │   ├── 01-20260330-视频标题.md
 │   └── 02-20260328-另一个视频标题.md
-├── 202604/
-│   ├── 01-20250312-某视频标题.md
-│   └── 02-20251110-另一个视频标题.md
-└── index.json
+└── 202604/
+    ├── 01-20250312-某视频标题.md
+    └── 02-20251110-另一个视频标题.md
 ```
 
 按生成月份分目录，文件名格式：`序号-视频发布日期-标题.md`（序号自动递增）

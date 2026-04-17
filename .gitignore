@@ -36,9 +36,6 @@ env/
 # 文章输出目录
 articles/
 
-# 索引数据库（可选，如果你想提交索引则注释掉）
-# articles/其他/index.json
-
 # 敏感信息
 *.cookies
 cookies.txt
